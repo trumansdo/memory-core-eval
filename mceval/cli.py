@@ -19,6 +19,7 @@ from mceval.adapters.bm25_baseline import BM25BaselineAdapter
 from mceval.adapters.dense_baseline import DenseBaselineAdapter
 from mceval.adapters.hybrid_rrf_baseline import HybridRRFBaselineAdapter
 from mceval.adapters.memory_core import MemoryCoreAdapter
+from mceval.adapters.dayu import DayuAdapter
 from mceval.datasets.locomo import load_locomo
 from mceval.datasets.longmemeval import SPLIT_FILENAMES, load_longmemeval
 from mceval.eval.runner import run_eval
@@ -49,6 +50,9 @@ ADAPTERS: dict[str, Callable[..., MemoryAdapter]] = {
     "dense": lambda **_: DenseBaselineAdapter(),
     "hybrid-rrf": lambda **_: HybridRRFBaselineAdapter(),
     "memory-core": lambda base_url=None, api_key=None, **_: MemoryCoreAdapter(
+        base_url=base_url, api_key=api_key
+    ),
+    "dayu": lambda base_url=None, api_key=None, **_: DayuAdapter(
         base_url=base_url, api_key=api_key
     ),
     "hindsight": _make_hindsight,
