@@ -131,6 +131,15 @@ class DayuAdapter:
                     session_id=m.get("session_id"),
                     turn_idx=m.get("turn_idx"),
                     session_idx=m.get("session_idx"),
+                    # 诊断字段透传。评测要区分「直接想起来」与「联想浮上来」、
+                    # 要画出衰减曲线，就必须知道每个命中是怎么来的。
+                    # 其他 adapter 没有这些字段，report 侧用 .get() 容错。
+                    metadata={
+                        "tier": m.get("tier"),
+                        "is_start": m.get("is_start"),
+                        "hop": m.get("hop"),
+                        "size": m.get("ball_size"),
+                    },
                 )
             )
         return out

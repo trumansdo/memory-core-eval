@@ -23,6 +23,7 @@ from mceval.adapters.dayu import DayuAdapter
 from mceval.datasets.locomo import load_locomo
 from mceval.datasets.longmemeval import SPLIT_FILENAMES, load_longmemeval
 from mceval.eval.runner import run_eval
+from mceval.eval.streaming_runner import _conversation_id, run_conversation, summarize
 from mceval.eval.scorer import QuestionResult
 from mceval.eval.trace import TraceWriter
 
@@ -248,7 +249,69 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common(cmp_)
     cmp_.set_defaults(func=cmd_compare)
 
+    st = sub.add_parser(
+        "streaming",
+        help="Streaming recall: replay conversations on their own timeline",
+    )
+    st.add_argument("--adapter", required=True, choices=sorted(ADAPTERS))
+    st.add_argument(
+        "--no-repeat",
+        action="store_true",
+        help="Skip the post-hoc re-ask (delayed recall) pass",
+    )
+    _add_common(st)
+    st.set_defaults(func=cmd_streaming)
+
     return p
+
+
+def cmd_streaming(args: argparse.Namespace) -> int:
+    """按对话时间轴重放，边灌边问。
+
+    与 ``run`` 的区别：``run`` 每题独立灌一个库、灌完问一次；这里同一对话
+    的问题共享一个库、按 session 顺序灌、灌到证据时当场问。
+    """
+    # Windows 控制台默认 GBK，中文报告会变成乱码
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, OSError):
+        pass
+
+    dataset, dataset_name, display = _load_dataset(args)
+    groups: dict[str, list[dict]] = {}
+    for it in dataset:
+        groups.setdefault(_conversation_id(it), []).append(it)
+    print(f"Loaded {len(dataset)} {display} questions in {len(groups)} conversations")
+
+    adapter = _build_adapter(args.adapter, args)
+    print(f"Replaying conversations with adapter: {adapter.name}")
+
+    results = []
+    for i, (conv, items) in enumerate(groups.items(), 1):
+        r = run_conversation(adapter, items, repeat_at_end=not args.no_repeat)
+        results.append(r)
+        print(f"  [{i}/{len(groups)}] {conv}: {r.n_turns} turns, {r.n_questions} questions")
+
+    s = summarize(results)
+    print("\n=== 即时 vs 延迟 ===")
+    for k, v in s["即时 vs 延迟"].items():
+        print(f"  {k}: {v}")
+    print("\n=== 衰减曲线 ===")
+    for row in s["衰减曲线"]:
+        print(f"  {row['range']:>10}  n={row['n']:<5} recall={row.get('recall@10')}")
+    print("\n=== 联想贡献 ===")
+    for k, v in s["联想贡献"].items():
+        print(f"  {k}: {v}")
+    print("\n=== Recall@k ===")
+    for k, v in s["per_k"].items():
+        print(f"  {k}: {v}")
+
+    if args.out_dir:
+        path = Path(args.out_dir) / f"streaming-{args.adapter}-{dataset_name}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"\n  Saved → {path}")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:

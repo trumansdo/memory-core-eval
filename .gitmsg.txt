@@ -1,0 +1,22 @@
+feat(streaming): 连续对话召回评测 + dayu 诊断字段透传
+
+新增 streaming_runner：同一对话的问题共享一个库，按 session 顺序逐条灌入，
+灌到证据时当场提问。与 runner.py 是两个基准，不是变体：
+
+  runner.py    每题一个库、全灌、问一次 → 只测检索
+  streaming    一个对话一个库、边灌边问 → 测检索 + 记忆演化
+
+指标四组：即时 vs 延迟召回、衰减曲线、联想贡献（起始球/扩散球命中率）、
+Recall@k。
+
+dayu adapter 透传 tier / is_start / hop / size 到 Memory.metadata。
+其他 adapter 没有这些字段，report 侧用 .get() 容错。
+
+CLI 新增 mceval streaming 子命令，输出重定向到 UTF-8（Windows 控制台
+默认 GBK 会乱码）。
+
+tests/test_streaming_runner.py 6 条：时间轴写序、提问时机、延迟重问、
+汇总结构、空输入。
+
+实测（LoCoMo 4 题）：即时 0.75 / 延迟 0.50，mean_diffused = 0.0，
+扩散球从未进入注入集。
