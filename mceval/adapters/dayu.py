@@ -2,7 +2,7 @@
 
 设计约束来自 ``MemoryAdapter`` 协议：
 
-* ``reset`` 必须幂等。dayu-serve 里一个 namespace 对应一个独立 TriviumDB 文件，
+* ``reset`` 必须幂等。dayu-serve 里一个 profile 对应一个独立 TriviumDB 文件，
   reset = 从注册表摘除并删文件，天然幂等。
 * ``search`` 必须回填 ``session_id`` / ``turn_idx``。dayu-serve 把它们编码进
   ``Content.source`` 随球落库，检索时解回，因此重启后依然可读。
@@ -10,7 +10,7 @@
 
 **批量写入**：runner 对每道题按顺序逐条 ``store``，随后一次 ``search``。
 逐条 POST 会让 dayu 的 fsync 成为瓶颈（实测 ~37ms/球，一题几百上千球）。
-因此这里做 per-namespace 缓冲，在 ``search`` / ``reset`` 之前一次性
+因此这里做 per-profile 缓冲，在 ``search`` / ``reset`` 之前一次性
 ``POST /store_batch``，dayu 侧整批一个事务。
 
 用法::
@@ -76,7 +76,7 @@ class DayuAdapter:
         # 先丢弃缓冲：reset 之后不该再把旧回合刷回去
         with self._lock:
             self._buffers.pop(namespace, None)
-        r = self._client.post("/reset", json={"namespace": namespace})
+        r = self._client.post("/reset", json={"profile": namespace})
         r.raise_for_status()
 
     def store(self, namespace: str, turn: Turn) -> str:
@@ -111,7 +111,7 @@ class DayuAdapter:
         self._flush(namespace)
 
         body: dict[str, object] = {
-            "namespace": namespace,
+            "profile": namespace,
             "query": query,
             "top_k": top_k,
         }
@@ -158,6 +158,6 @@ class DayuAdapter:
             chunk = pending[i : i + BATCH_SIZE]
             r = self._client.post(
                 "/store_batch",
-                json={"namespace": namespace, "turns": chunk},
+                json={"profile": namespace, "turns": chunk},
             )
             r.raise_for_status()
