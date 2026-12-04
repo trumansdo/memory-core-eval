@@ -59,7 +59,7 @@ class DayuAdapter:
 
         # 服务没起来必须立刻失败：否则每题静默 0 分，跑完几千题才发现白跑
         try:
-            r = self._client.get("/health")
+            r = self._client.get("/admin/health")
             r.raise_for_status()
         except Exception as exc:  # noqa: BLE001 - 需要把原始异常带出去
             raise RuntimeError(
@@ -76,7 +76,7 @@ class DayuAdapter:
         # 先丢弃缓冲：reset 之后不该再把旧回合刷回去
         with self._lock:
             self._buffers.pop(namespace, None)
-        r = self._client.post("/reset", json={"profile": namespace})
+        r = self._client.post("/admin/reset", json={"profile": namespace})
         r.raise_for_status()
 
     def store(self, namespace: str, turn: Turn) -> str:
@@ -118,16 +118,18 @@ class DayuAdapter:
         if isinstance(as_of_date, datetime):
             body["as_of_date"] = as_of_date.isoformat()
 
-        r = self._client.post("/search", json=body)
+        r = self._client.post("/mem/recall", json=body)
         r.raise_for_status()
 
         out: list[Memory] = []
         for m in r.json().get("memories", []):
+            recall = m.get("recall") or {}
+            ball = m.get("ball") or {}
             out.append(
                 Memory(
                     id=str(m.get("memory_id", "")),
                     content=m.get("content", ""),
-                    score=float(m.get("score", 0.0)),
+                    score=float(recall.get("score", 0.0)),
                     session_id=m.get("session_id"),
                     turn_idx=m.get("turn_idx"),
                     session_idx=m.get("session_idx"),
@@ -135,10 +137,13 @@ class DayuAdapter:
                     # 要画出衰减曲线，就必须知道每个命中是怎么来的。
                     # 其他 adapter 没有这些字段，report 侧用 .get() 容错。
                     metadata={
-                        "tier": m.get("tier"),
-                        "is_start": m.get("is_start"),
-                        "hop": m.get("hop"),
-                        "size": m.get("ball_size"),
+                        "tier": recall.get("tier"),
+                        "is_start": recall.get("is_start"),
+                        "hop": recall.get("hop"),
+                        "semantic_sim": recall.get("semantic_sim"),
+                        "size": ball.get("size"),
+                        "size_effective": ball.get("size_effective"),
+                        "lit_count": ball.get("lit_count"),
                     },
                 )
             )
@@ -157,7 +162,7 @@ class DayuAdapter:
         for i in range(0, len(pending), BATCH_SIZE):
             chunk = pending[i : i + BATCH_SIZE]
             r = self._client.post(
-                "/store_batch",
+                "/mem/archive_batch",
                 json={"profile": namespace, "turns": chunk},
             )
             r.raise_for_status()

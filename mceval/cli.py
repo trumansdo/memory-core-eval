@@ -138,7 +138,7 @@ def _save_output(out, out_dir: Path, adapter_name: str) -> Path:
         "metrics": out.metrics,
         "results": [_result_to_dict(r) for r in out.results],
     }
-    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False))
+    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     return path
 
 

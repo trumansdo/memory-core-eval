@@ -74,7 +74,7 @@ def load_locomo(
                 "Delete the cache and retry, or check the expected hash."
             )
 
-    raw = json.loads(cache_file.read_text())
+    raw = json.loads(cache_file.read_text(encoding="utf-8"))
     items: list[dict] = []
     for convo in raw:
         items.extend(_convo_to_items(convo))

@@ -105,7 +105,9 @@ def load_longmemeval(
                 "Delete the cache and retry, or check the expected hash."
             )
 
-    data = json.loads(cache_file.read_text())
+    # 必须显式 utf-8：Windows 上 `read_text()` 默认用 locale 编码（GBK），
+    # 数据集里含非 GBK 可解码的字符，会抛 UnicodeDecodeError。
+    data = json.loads(cache_file.read_text(encoding="utf-8"))
 
     if sample is None or sample >= len(data):
         return data

@@ -380,7 +380,7 @@ def main() -> int:
         path = outd / f"qa_{args.adapter}_{dataset_tag}_{ts}_n{metrics['n_total']}.json"
         path.write_text(json.dumps(
             {"meta": meta, "metrics": metrics, "results": [asdict(r) for r in results]},
-            indent=2, ensure_ascii=False))
+            indent=2, ensure_ascii=False), encoding="utf-8")
         print(f"\n  Saved → {path}")
     return 0
 
