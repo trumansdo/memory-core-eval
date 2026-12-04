@@ -29,3 +29,6 @@ baselines/_archive/
 .idea/
 .vscode/
 reports/*.log
+
+# 写 commit message 的临时文件，不进版本库
+.gitmsg.txt
